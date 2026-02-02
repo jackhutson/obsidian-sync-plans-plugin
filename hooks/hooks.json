@@ -1,0 +1,17 @@
+{
+  "description": "Obsidian sync hook for plan files",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/plan-sync.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
