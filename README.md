@@ -6,10 +6,13 @@ A **Claude Code plugin** that syncs plan files to your Obsidian vault with YAML 
 
 ## Features
 
+- **Token Efficient**: Commands run as shell scripts, minimal LLM overhead
 - **Flexible Sync Triggers**: Choose when to sync - on every write, task completion, session end, or manually
 - **Custom Plan Paths**: Configure which directories to watch for plan files (supports Superpowers, custom setups)
 - **Manual Sync**: Use `/obsidian-sync:sync` to sync the current plan or `--all` for all plans
+- **Open in Obsidian**: Manual sync opens the note in Obsidian automatically
 - **Interactive Configuration**: Use `/obsidian-sync:configure` to set up your vault path and preferences
+- **Dataview Dashboards**: Install ready-to-use dashboard with `/obsidian-sync:install-dashboards`
 - **Rich Frontmatter**: Adds metadata including timestamps, project info, git branch, and tags
 - **Dataview Compatible**: Query your plans using Obsidian's Dataview plugin
 
@@ -100,23 +103,57 @@ Configuration is checked in this order:
 1. `$PWD/.claude/obsidian-sync.local.md` (project-specific)
 2. `~/.claude/obsidian-sync.local.md` (global)
 
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `/obsidian-sync:configure` | Interactive setup wizard |
+| `/obsidian-sync:sync` | Sync latest plan, open in Obsidian |
+| `/obsidian-sync:sync --all` | Sync all plans |
+| `/obsidian-sync:sync --no-open` | Sync without opening Obsidian |
+| `/obsidian-sync:install-dashboards` | Install Dataview dashboard template |
+
 ## Usage
 
 ### Automatic Sync
 
-Once configured, plans are automatically synced whenever you write to a plan file during plan mode.
+Once configured, plans are automatically synced based on your `sync_trigger` setting:
+- **on_write**: Synced automatically when plan files are written
+- **on_task_complete**: Synced when tasks are marked completed
+- **on_session_end**: Synced when the Claude Code session ends
+- **manual**: Only synced via manual commands
 
 ### Manual Sync
 
-Sync the current session's plan:
+Sync the current session's plan (opens in Obsidian by default):
 ```
 /obsidian-sync:sync
 ```
 
-Sync all plans from `~/.claude/plans/`:
+Sync all plans from configured paths:
 ```
 /obsidian-sync:sync --all
 ```
+
+Sync without opening Obsidian:
+```
+/obsidian-sync:sync --no-open
+```
+
+### Dataview Dashboard
+
+Install a ready-to-use dashboard for viewing your synced plans:
+```
+/obsidian-sync:install-dashboards
+```
+
+This creates `_Dashboard.md` in your plans folder with queries for:
+- Recent plans (last 10)
+- Plans by project
+- Today's plans
+- This week's plans
+
+Requires the [Dataview](https://github.com/blacksmithgu/obsidian-dataview) plugin in Obsidian.
 
 ## Synced File Format
 
