@@ -1,7 +1,11 @@
 ---
-vault_path: /Users/yourname/Documents/Obsidian/MyVault
+vault_path: ~/Documents/Obsidian/MyVault
 plans_folder: Claude Plans
 enabled: true
+sync_trigger: on_write
+plan_paths:
+  - ~/.claude/plans/*.md
+  - .claude/plans/*.md
 tags:
   - claude-code
   - plan
@@ -16,7 +20,9 @@ This file configures the obsidian-sync plugin for Claude Code.
 
 - **Vault Path**: The root directory of your Obsidian vault
 - **Plans Folder**: Subfolder where synced plans are stored (created automatically)
-- **Enabled**: Whether automatic sync on plan file writes is active
+- **Enabled**: Whether automatic sync is active
+- **Sync Trigger**: When to sync plans (on_write, on_task_complete, on_session_end, manual)
+- **Plan Paths**: Glob patterns for plan file locations to sync (relative paths resolved from project root)
 - **Tags**: YAML frontmatter tags added to each synced file for Dataview queries
 
 ## Location

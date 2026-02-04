@@ -1,6 +1,6 @@
 {
   "name": "obsidian-sync",
-  "description": "Sync Claude Code plan files to Obsidian vault with YAML frontmatter for Dataview queries",
+  "description": "Claude Code plugin: Sync plan files to Obsidian vault with YAML frontmatter for Dataview queries",
   "version": "1.0.0",
   "author": {
     "name": "Jack Hutson"

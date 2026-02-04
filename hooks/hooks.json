@@ -1,5 +1,5 @@
 {
-  "description": "Obsidian sync hook for plan files",
+  "description": "Obsidian sync hooks for plan files with configurable triggers",
   "hooks": {
     "PostToolUse": [
       {
@@ -7,8 +7,29 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/plan-sync.sh",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/plan-sync.sh on_write",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "TaskUpdate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-complete-sync.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-end-sync.sh",
+            "timeout": 30
           }
         ]
       }

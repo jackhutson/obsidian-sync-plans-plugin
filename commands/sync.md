@@ -11,7 +11,7 @@ Manually sync plan files to the configured Obsidian vault.
 ## Arguments
 
 - No arguments: Sync the current session's plan file (if exists)
-- `--all`: Sync all plans from ~/.claude/plans/
+- `--all`: Sync all plans from all configured plan_paths
 
 ## Behavior
 
@@ -19,7 +19,7 @@ Manually sync plan files to the configured Obsidian vault.
 2. If no config found, prompt user to run `/obsidian-sync:configure` first
 3. Validate the vault path exists
 4. For single sync: Find current plan file, sync it with YAML frontmatter
-5. For `--all`: Iterate all .md files in ~/.claude/plans/, sync each
+5. For `--all`: Iterate all .md files matching configured `plan_paths` patterns (default: ~/.claude/plans/*.md, .claude/plans/*.md)
 6. Report results (X plans synced, Y skipped, Z errors)
 
 ## Config Location

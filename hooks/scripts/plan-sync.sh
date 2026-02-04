@@ -6,14 +6,23 @@
 # Don't use strict mode - we want to handle errors gracefully
 # and exit silently for non-matching files
 
+# Get trigger type from argument (default: on_write)
+TRIGGER_TYPE="${1:-on_write}"
+
+# Read hook input from stdin first (fast, no dependencies)
+HOOK_INPUT=$(cat)
+
+# Fast early exit: check if input contains plan-related paths before jq parsing
+# This avoids jq overhead for non-plan file writes
+if [[ ! "$HOOK_INPUT" == *"plans"* ]] && [[ ! "$HOOK_INPUT" == *".claude"* ]]; then
+  exit 0
+fi
+
 # Check for jq dependency
 if ! command -v jq &> /dev/null; then
   echo "Warning: jq is required but not installed" >&2
   exit 0
 fi
-
-# Read hook input from stdin
-HOOK_INPUT=$(cat)
 
 # Extract file path from hook input
 FILE_PATH=$(echo "$HOOK_INPUT" | jq -r '.tool_input.file_path // empty')
@@ -25,12 +34,6 @@ fi
 
 # Expand ~ in file path for comparison
 EXPANDED_PATH="${FILE_PATH/#\~/$HOME}"
-
-# Check if path matches ~/.claude/plans/*.md - exit silently if not
-PLANS_DIR="$HOME/.claude/plans"
-if [[ ! "$EXPANDED_PATH" =~ ^"$PLANS_DIR"/.*\.md$ ]]; then
-  exit 0
-fi
 
 # Load config from .claude/obsidian-sync.local.md (check project first, then global)
 CONFIG_FILE="$PWD/.claude/obsidian-sync.local.md"
@@ -65,17 +68,66 @@ parse_yaml_array() {
   sed -n '/^---$/,/^---$/p' "$file" | sed -n "/^${key}:$/,/^[^ ]/p" | grep "^  - " | sed 's/^  - //'
 }
 
-VAULT_PATH=$(parse_yaml_value "vault_path" "$CONFIG_FILE")
-PLANS_FOLDER=$(parse_yaml_value "plans_folder" "$CONFIG_FILE")
+# Check if enabled first (fast exit)
 ENABLED=$(parse_yaml_value "enabled" "$CONFIG_FILE")
-
-# Default values
-PLANS_FOLDER="${PLANS_FOLDER:-Claude Plans}"
-
-# Exit silently if disabled
 if [[ "$ENABLED" == "false" ]]; then
   exit 0
 fi
+
+# Check sync_trigger matches this hook's trigger type
+SYNC_TRIGGER=$(parse_yaml_value "sync_trigger" "$CONFIG_FILE")
+SYNC_TRIGGER="${SYNC_TRIGGER:-on_write}"  # Default to on_write for backwards compatibility
+
+if [[ "$SYNC_TRIGGER" != "$TRIGGER_TYPE" ]]; then
+  exit 0
+fi
+
+# Get plan paths from config (with defaults)
+PLAN_PATHS=$(parse_yaml_array "plan_paths" "$CONFIG_FILE")
+if [[ -z "$PLAN_PATHS" ]]; then
+  # Default paths: global ~/.claude/plans and project-local .claude/plans
+  PLAN_PATHS="~/.claude/plans/*.md
+.claude/plans/*.md"
+fi
+
+# Check if file matches any configured plan path pattern
+matches_plan_path() {
+  local file_path="$1"
+  local expanded_file="${file_path/#\~/$HOME}"
+
+  while IFS= read -r pattern; do
+    [[ -z "$pattern" ]] && continue
+
+    # Expand ~ in pattern
+    local expanded_pattern="${pattern/#\~/$HOME}"
+
+    # Handle relative paths (resolve from PWD)
+    if [[ "$expanded_pattern" != /* ]]; then
+      expanded_pattern="$PWD/$expanded_pattern"
+    fi
+
+    # Convert glob pattern to regex for matching
+    # Replace * with .* and escape other special chars
+    local regex_pattern=$(echo "$expanded_pattern" | sed 's/\./\\./g; s/\*/.*/g')
+
+    if [[ "$expanded_file" =~ ^${regex_pattern}$ ]]; then
+      return 0
+    fi
+  done <<< "$PLAN_PATHS"
+
+  return 1
+}
+
+# Exit silently if file doesn't match any plan path
+if ! matches_plan_path "$FILE_PATH"; then
+  exit 0
+fi
+
+VAULT_PATH=$(parse_yaml_value "vault_path" "$CONFIG_FILE")
+PLANS_FOLDER=$(parse_yaml_value "plans_folder" "$CONFIG_FILE")
+
+# Default values
+PLANS_FOLDER="${PLANS_FOLDER:-Claude Plans}"
 
 # Validate vault path exists
 if [[ -z "$VAULT_PATH" ]] || [[ ! -d "$VAULT_PATH" ]]; then

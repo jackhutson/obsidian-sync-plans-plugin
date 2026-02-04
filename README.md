@@ -1,10 +1,13 @@
-# Obsidian Sync Plugin
+# obsidian-sync
 
-Sync Claude Code plan files to your Obsidian vault with YAML frontmatter for Dataview queries.
+A **Claude Code plugin** that syncs plan files to your Obsidian vault with YAML frontmatter for Dataview queries.
+
+> **Note:** This is a plugin for [Claude Code](https://github.com/anthropics/claude-code), Anthropic's CLI tool. It is NOT an Obsidian community plugin.
 
 ## Features
 
-- **Automatic Sync**: Plans are synced to Obsidian when written during plan mode via PostToolUse hook
+- **Flexible Sync Triggers**: Choose when to sync - on every write, task completion, session end, or manually
+- **Custom Plan Paths**: Configure which directories to watch for plan files (supports Superpowers, custom setups)
 - **Manual Sync**: Use `/obsidian-sync:sync` to sync the current plan or `--all` for all plans
 - **Interactive Configuration**: Use `/obsidian-sync:configure` to set up your vault path and preferences
 - **Rich Frontmatter**: Adds metadata including timestamps, project info, git branch, and tags
@@ -35,6 +38,7 @@ Run the configure command to set up your Obsidian vault:
 This will prompt you for:
 - **Vault Path**: Full path to your Obsidian vault directory
 - **Plans Folder**: Subfolder name for synced plans (default: "Claude Plans")
+- **Plan Paths**: Glob patterns for plan file locations (see below)
 - **Tags**: YAML frontmatter tags (default: claude-code, plan, auto-synced)
 - **Scope**: Project-specific or global configuration
 
@@ -47,12 +51,50 @@ Settings are stored in `.claude/obsidian-sync.local.md` with YAML frontmatter:
 vault_path: /path/to/obsidian/vault
 plans_folder: Claude Plans
 enabled: true
+sync_trigger: on_write
+plan_paths:
+  - ~/.claude/plans/*.md
+  - .claude/plans/*.md
 tags:
   - claude-code
   - plan
   - auto-synced
 ---
 ```
+
+### Sync Triggers
+
+Control when plans are synced with the `sync_trigger` option:
+
+| Trigger | Description |
+|---------|-------------|
+| `on_write` | Sync immediately when a plan file is written (default) |
+| `on_task_complete` | Sync all plans when a task is marked completed |
+| `on_session_end` | Sync all plans when the Claude Code session ends |
+| `manual` | Only sync via `/obsidian-sync:sync` command |
+
+Example for minimal interruption (sync only at session end):
+
+```yaml
+sync_trigger: on_session_end
+```
+
+### Custom Plan Paths
+
+By default, the plugin syncs plans from:
+- `~/.claude/plans/*.md` - Global Claude Code plans directory
+- `.claude/plans/*.md` - Project-local plans directory
+
+You can add custom paths for tools that store plans elsewhere. For example, if you use Superpowers which stores plans in `docs/plans/`:
+
+```yaml
+plan_paths:
+  - ~/.claude/plans/*.md
+  - .claude/plans/*.md
+  - docs/plans/*.md
+```
+
+Relative paths are resolved from the project root. Glob patterns support `*` wildcards.
 
 Configuration is checked in this order:
 1. `$PWD/.claude/obsidian-sync.local.md` (project-specific)
@@ -85,7 +127,7 @@ Each synced plan includes YAML frontmatter:
 created: 2024-01-15T10:30:00Z
 source: ~/.claude/plans/session-abc123.md
 synced: 2024-01-15T14:45:00Z
-working_dir: /Users/you/projects/my-app
+working_dir: ~/projects/my-app
 project: my-app
 branch: feature/new-feature
 tags:
