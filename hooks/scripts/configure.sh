@@ -1,7 +1,9 @@
 #!/bin/bash
 # Interactive configuration for obsidian-sync plugin
 
-set -e
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
 
 echo "=== Obsidian Sync Configuration ==="
 echo ""
@@ -20,18 +22,12 @@ else
   EXISTING_CONFIG=""
 fi
 
-# Helper to parse existing config
-parse_value() {
-  local key="$1" file="$2"
-  sed -n '/^---$/,/^---$/p' "$file" 2>/dev/null | grep "^${key}:" | sed "s/^${key}: *//" | head -1 | tr -d '"'"'"
-}
-
 # Load defaults from existing config
 if [[ -n "$EXISTING_CONFIG" ]]; then
-  DEFAULT_VAULT=$(parse_value "vault_path" "$EXISTING_CONFIG")
-  DEFAULT_FOLDER=$(parse_value "plans_folder" "$EXISTING_CONFIG")
-  DEFAULT_TRIGGER=$(parse_value "sync_trigger" "$EXISTING_CONFIG")
-  DEFAULT_ENABLED=$(parse_value "enabled" "$EXISTING_CONFIG")
+  DEFAULT_VAULT=$(parse_yaml_value "vault_path" "$EXISTING_CONFIG")
+  DEFAULT_FOLDER=$(parse_yaml_value "plans_folder" "$EXISTING_CONFIG")
+  DEFAULT_TRIGGER=$(parse_yaml_value "sync_trigger" "$EXISTING_CONFIG")
+  DEFAULT_ENABLED=$(parse_yaml_value "enabled" "$EXISTING_CONFIG")
   echo ""
   echo "Current settings:"
   echo "  Vault: $DEFAULT_VAULT"
@@ -108,12 +104,12 @@ fi
 DISPLAY_VAULT="${VAULT_PATH/#$HOME/~}"
 
 # Write config
-cat > "$CONFIG_PATH" << EOF
+if ! cat > "$CONFIG_PATH" << EOF
 ---
-vault_path: $DISPLAY_VAULT
-plans_folder: $PLANS_FOLDER
+vault_path: "$DISPLAY_VAULT"
+plans_folder: "$PLANS_FOLDER"
 enabled: true
-sync_trigger: $SYNC_TRIGGER
+sync_trigger: "$SYNC_TRIGGER"
 plan_paths:
   - ~/.claude/plans/*.md
   - .claude/plans/*.md
@@ -133,6 +129,10 @@ Configured on $(date -u +"%Y-%m-%dT%H:%M:%SZ")
 - **Plans Folder**: $PLANS_FOLDER
 - **Sync Trigger**: $SYNC_TRIGGER
 EOF
+then
+  echo "Error: Failed to write config to $CONFIG_PATH" >&2
+  exit 1
+fi
 
 echo ""
 echo "Configuration saved to: $CONFIG_PATH"

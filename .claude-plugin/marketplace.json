@@ -1,0 +1,13 @@
+{
+  "name": "obsidian-sync-marketplace",
+  "owner": {
+    "name": "Jack Hutson"
+  },
+  "plugins": [
+    {
+      "name": "obsidian-sync",
+      "source": "./",
+      "description": "Sync Claude Code plan files to Obsidian vault with YAML frontmatter for Dataview queries"
+    }
+  ]
+}

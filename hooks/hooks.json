@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/task-complete-sync.sh",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/trigger-sync.sh on_task_complete",
             "timeout": 10
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-end-sync.sh",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/scripts/trigger-sync.sh on_session_end",
             "timeout": 30
           }
         ]

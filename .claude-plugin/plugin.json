@@ -4,5 +4,9 @@
   "version": "1.0.0",
   "author": {
     "name": "Jack Hutson"
-  }
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/jackhutson/obsidian-sync-plugin",
+  "repository": "https://github.com/jackhutson/obsidian-sync-plugin.git",
+  "keywords": ["obsidian", "sync", "plans", "dataview", "notes", "productivity"]
 }

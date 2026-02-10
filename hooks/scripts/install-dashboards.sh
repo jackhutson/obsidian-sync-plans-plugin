@@ -4,6 +4,7 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 
+# shellcheck source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 
 CONFIG_FILE=$(find_config)
@@ -13,15 +14,13 @@ if [[ -z "$CONFIG_FILE" ]]; then
   exit 1
 fi
 
-VAULT_PATH=$(get_config vault_path "" "$CONFIG_FILE")
-VAULT_PATH="${VAULT_PATH/#\~/$HOME}"
-PLANS_FOLDER=$(get_config plans_folder "Claude Plans" "$CONFIG_FILE")
-
-if [[ ! -d "$VAULT_PATH" ]]; then
-  echo "Error: Vault not found at $VAULT_PATH"
+VAULT_PATH=$(get_validated_vault_path "$CONFIG_FILE")
+if [[ -z "$VAULT_PATH" ]]; then
+  echo "Error: Vault not found. Run /obsidian-sync:configure to update."
   exit 1
 fi
 
+PLANS_FOLDER=$(get_config plans_folder "Claude Plans" "$CONFIG_FILE")
 DEST="$VAULT_PATH/$PLANS_FOLDER"
 mkdir -p "$DEST"
 
@@ -40,5 +39,5 @@ echo "Dashboard installed! Open _Dashboard.md in your vault."
 echo "Note: Requires Dataview plugin in Obsidian."
 
 # Open in Obsidian
-VAULT_NAME=$(basename "$VAULT_PATH")
-open "obsidian://open?vault=$VAULT_NAME&file=$PLANS_FOLDER/_Dashboard" 2>/dev/null || true
+uri=$(build_obsidian_uri "$VAULT_PATH" "$PLANS_FOLDER/_Dashboard")
+open_uri "$uri"

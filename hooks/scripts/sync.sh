@@ -2,16 +2,19 @@
 # Manual sync command for obsidian-sync plugin
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 
 SYNC_ALL=false
 OPEN_AFTER=true  # Open in Obsidian for manual sync
+DRY_RUN=false
 
 # Parse args
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --all) SYNC_ALL=true; shift ;;
     --no-open) OPEN_AFTER=false; shift ;;
+    --dry-run) DRY_RUN=true; shift ;;
     *) shift ;;
   esac
 done
@@ -24,11 +27,9 @@ if [[ -z "$CONFIG_FILE" ]]; then
   exit 1
 fi
 
-VAULT_PATH=$(get_config vault_path "" "$CONFIG_FILE")
-VAULT_PATH="${VAULT_PATH/#\~/$HOME}"
-
-if [[ ! -d "$VAULT_PATH" ]]; then
-  echo "Error: Vault not found at $VAULT_PATH"
+VAULT_PATH=$(get_validated_vault_path "$CONFIG_FILE")
+if [[ -z "$VAULT_PATH" ]]; then
+  echo "Error: Vault not found. Run /obsidian-sync:configure to update."
   exit 1
 fi
 
@@ -37,31 +38,21 @@ ERRORS=0
 LAST_SYNCED=""
 
 if [[ "$SYNC_ALL" == "true" ]]; then
+  [[ "$DRY_RUN" == "true" ]] && echo "Dry run — no files will be written."
   echo "Syncing all plans..."
-  while IFS= read -r pattern; do
-    [[ -z "$pattern" ]] && continue
-    expanded="${pattern/#\~/$HOME}"
-    [[ "$expanded" != /* ]] && expanded="$PWD/$expanded"
-    for file in $expanded; do
-      if [[ -f "$file" ]]; then
-        if dest=$(sync_plan_file "$file" "$CONFIG_FILE" false); then
-          echo "  ✓ $(basename "$file")"
-          ((SYNCED++))
-          LAST_SYNCED="$dest"
-        else
-          echo "  ✗ $(basename "$file")"
-          ((ERRORS++))
-        fi
-      fi
-    done
-  done <<< "$(get_plan_paths "$CONFIG_FILE")"
+  result=$(sync_all_plan_files "$CONFIG_FILE" false "$DRY_RUN")
+  IFS=: read -r SYNCED ERRORS LAST_SYNCED <<< "$result"
 else
   # Find current session's plan (most recent in ~/.claude/plans/)
   PLANS_DIR="$HOME/.claude/plans"
   if [[ -d "$PLANS_DIR" ]]; then
+    # shellcheck disable=SC2012
     LATEST=$(ls -t "$PLANS_DIR"/*.md 2>/dev/null | head -1)
     if [[ -n "$LATEST" ]]; then
-      if dest=$(sync_plan_file "$LATEST" "$CONFIG_FILE" "$OPEN_AFTER"); then
+      if [[ "$DRY_RUN" == "true" ]]; then
+        echo "[dry-run] Would sync: $(basename "$LATEST")"
+        SYNCED=1
+      elif dest=$(sync_plan_file "$LATEST" "$CONFIG_FILE" "$OPEN_AFTER" "$VAULT_PATH"); then
         echo "✓ Synced: $(basename "$LATEST")"
         SYNCED=1
         LAST_SYNCED="$dest"
@@ -81,9 +72,8 @@ echo ""
 echo "Summary: $SYNCED synced, $ERRORS errors"
 
 # Open last synced file in Obsidian (only for --all if requested)
-if [[ "$SYNC_ALL" == "true" ]] && [[ "$OPEN_AFTER" == "true" ]] && [[ -n "$LAST_SYNCED" ]]; then
-  VAULT_NAME=$(basename "$VAULT_PATH")
+if [[ "$SYNC_ALL" == "true" ]] && [[ "$OPEN_AFTER" == "true" ]] && [[ -n "$LAST_SYNCED" ]] && [[ "$DRY_RUN" != "true" ]]; then
   PLANS_FOLDER=$(get_config plans_folder "Claude Plans" "$CONFIG_FILE")
-  # Open the plans folder instead of individual file
-  open "obsidian://open?vault=$VAULT_NAME&file=$PLANS_FOLDER" 2>/dev/null || true
+  uri=$(build_obsidian_uri "$VAULT_PATH" "$PLANS_FOLDER")
+  open_uri "$uri"
 fi

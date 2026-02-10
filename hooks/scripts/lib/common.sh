@@ -51,7 +51,7 @@ get_plan_paths() {
   local paths
   paths=$(parse_yaml_array "plan_paths" "$config_file")
   if [[ -z "$paths" ]]; then
-    echo "~/.claude/plans/*.md"
+    echo "$HOME/.claude/plans/*.md"
     echo ".claude/plans/*.md"
   else
     echo "$paths"
@@ -72,6 +72,58 @@ get_tags() {
   fi
 }
 
+# Load and validate vault path from config. Prints expanded path on success.
+# Args: config_file
+get_validated_vault_path() {
+  local config_file="$1"
+  local vault_path
+  vault_path=$(get_config vault_path "" "$config_file")
+  vault_path="${vault_path/#\~/$HOME}"
+  if [[ -z "$vault_path" ]] || [[ ! -d "$vault_path" ]]; then
+    return 1
+  fi
+  echo "$vault_path"
+}
+
+# Percent-encode a string for use in URIs
+percent_encode() {
+  local string="$1"
+  local encoded=""
+  local i char
+  for (( i=0; i<${#string}; i++ )); do
+    char="${string:i:1}"
+    case "$char" in
+      [a-zA-Z0-9._~/-]) encoded+="$char" ;;
+      *) encoded+=$(printf '%%%02X' "'$char") ;;
+    esac
+  done
+  printf '%s' "$encoded"
+}
+
+# Build an obsidian:// URI for opening a file in a vault
+# Args: vault_path file_path (relative to vault root)
+build_obsidian_uri() {
+  local vault_path="$1"
+  local file_path="$2"
+  local vault_name
+  vault_name=$(basename "$vault_path")
+  local encoded_vault encoded_file
+  encoded_vault=$(percent_encode "$vault_name")
+  encoded_file=$(percent_encode "$file_path")
+  printf '%s' "obsidian://open?vault=${encoded_vault}&file=${encoded_file}"
+}
+
+# Open a URI with the platform-appropriate command
+open_uri() {
+  local uri="$1"
+  case "$(uname -s)" in
+    Darwin)  open "$uri" 2>/dev/null || true ;;
+    Linux)   xdg-open "$uri" 2>/dev/null || true ;;
+    MINGW*|MSYS*|CYGWIN*) start "" "$uri" 2>/dev/null || true ;;
+    *)       return 0 ;;
+  esac
+}
+
 # Check if file matches any plan path pattern
 matches_plan_path() {
   local file_path="$1"
@@ -84,7 +136,8 @@ matches_plan_path() {
     if [[ "$expanded_pattern" != /* ]]; then
       expanded_pattern="$PWD/$expanded_pattern"
     fi
-    local regex_pattern=$(echo "$expanded_pattern" | sed 's/\./\\./g; s/\*/.*/g')
+    local regex_pattern
+    regex_pattern=$(printf '%s' "$expanded_pattern" | sed 's/\./\\./g; s/\*/.*/g')
     if [[ "$expanded_file" =~ ^${regex_pattern}$ ]]; then
       return 0
     fi
@@ -92,19 +145,74 @@ matches_plan_path() {
   return 1
 }
 
+# Sync all plan files matching configured paths
+# Args: config_file [open_after] [dry_run]
+# Prints synced count to stdout. Individual results to stderr.
+sync_all_plan_files() {
+  local config_file="$1"
+  local open_after="${2:-false}"
+  local dry_run="${3:-false}"
+  local synced=0 errors=0 last_synced=""
+
+  local vault_path
+  vault_path=$(get_validated_vault_path "$config_file") || {
+    printf '0:0:'
+    return
+  }
+
+  while IFS= read -r pattern; do
+    [[ -z "$pattern" ]] && continue
+    local expanded="${pattern/#\~/$HOME}"
+    [[ "$expanded" != /* ]] && expanded="$PWD/$expanded"
+
+    # Use nullglob to handle no-match gracefully
+    local files=()
+    local old_nullglob
+    old_nullglob=$(shopt -p nullglob 2>/dev/null || true)
+    shopt -s nullglob
+    # shellcheck disable=SC2206
+    files=( $expanded )
+    eval "$old_nullglob"
+
+    local file
+    for file in "${files[@]}"; do
+      if [[ -f "$file" ]]; then
+        if [[ "$dry_run" == "true" ]]; then
+          echo "  [dry-run] $(basename "$file")" >&2
+          synced=$((synced + 1))
+        elif dest=$(sync_plan_file "$file" "$config_file" false "$vault_path"); then
+          echo "  ✓ $(basename "$file")" >&2
+          synced=$((synced + 1))
+          last_synced="$dest"
+        else
+          echo "  ✗ $(basename "$file")" >&2
+          errors=$((errors + 1))
+        fi
+      fi
+    done
+  done <<< "$(get_plan_paths "$config_file")"
+
+  # Return counts as colon-separated: synced:errors:last_synced
+  printf '%d:%d:%s' "$synced" "$errors" "$last_synced"
+}
+
 # Sync a single plan file to vault
-# Args: source_file config_file [open_after]
+# Args: source_file config_file [open_after] [vault_path]
 sync_plan_file() {
   local source_file="$1"
   local config_file="$2"
   local open_after="${3:-false}"
+  local vault_path="${4:-}"
 
   local expanded_path="${source_file/#\~/$HOME}"
 
-  # Get config values
-  local vault_path=$(get_config "vault_path" "" "$config_file")
-  vault_path="${vault_path/#\~/$HOME}"
-  local plans_folder=$(get_config "plans_folder" "Claude Plans" "$config_file")
+  # Derive vault_path from config if not provided
+  if [[ -z "$vault_path" ]]; then
+    vault_path=$(get_config "vault_path" "" "$config_file")
+    vault_path="${vault_path/#\~/$HOME}"
+  fi
+  local plans_folder
+  plans_folder=$(get_config "plans_folder" "Claude Plans" "$config_file")
 
   # Validate
   if [[ -z "$vault_path" ]] || [[ ! -d "$vault_path" ]]; then
@@ -125,36 +233,38 @@ sync_plan_file() {
   }
 
   # Read content
-  local content=$(cat "$expanded_path")
-  local synced_time=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+  local content
+  content=$(cat "$expanded_path")
+  local synced_time
+  synced_time=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
   # Check for existing frontmatter
   local has_frontmatter=false
   local created_time=""
   if [[ "$content" =~ ^---($|[[:space:]]) ]]; then
     has_frontmatter=true
-    created_time=$(echo "$content" | sed -n '/^---$/,/^---$/p' | grep '^created:' | sed 's/created: *//' | head -1)
+    created_time=$(printf '%s\n' "$content" | sed -n '/^---$/,/^---$/p' | grep '^created:' | sed 's/created: *//' | head -1)
   fi
   created_time="${created_time:-$synced_time}"
 
   # Get git info
-  local project_name="" branch_name=""
+  local project_name="" branch_name="" git_root
   if git_root=$(git rev-parse --show-toplevel 2>/dev/null); then
     project_name=$(basename "$git_root")
     branch_name=$(git branch --show-current 2>/dev/null || echo "")
   fi
 
-  # Build frontmatter
+  # Build frontmatter (values quoted for YAML safety)
   local frontmatter="---
-created: $created_time
-source: $source_file
-synced: $synced_time
-working_dir: $PWD"
+created: \"$created_time\"
+source: \"$source_file\"
+synced: \"$synced_time\"
+working_dir: \"$PWD\""
 
   [[ -n "$project_name" ]] && frontmatter="$frontmatter
-project: $project_name"
+project: \"$project_name\""
   [[ -n "$branch_name" ]] && frontmatter="$frontmatter
-branch: $branch_name"
+branch: \"$branch_name\""
 
   frontmatter="$frontmatter
 tags:"
@@ -168,7 +278,7 @@ tags:"
   # Extract body (remove existing frontmatter)
   local body
   if [[ "$has_frontmatter" == "true" ]]; then
-    body=$(echo "$content" | awk '
+    body=$(printf '%s\n' "$content" | awk '
       BEGIN { in_fm=0; found_end=0 }
       /^---$/ { if (in_fm==0) { in_fm=1; next } else { found_end=1; next } }
       found_end==1 { print }
@@ -178,20 +288,19 @@ tags:"
   fi
 
   # Write to destination
-  local filename=$(basename "$expanded_path")
+  local filename
+  filename=$(basename "$expanded_path")
   local dest_path="$dest_folder/$filename"
-  echo "$frontmatter
-
-$body" > "$dest_path" 2>/dev/null || {
+  printf '%s\n\n%s\n' "$frontmatter" "$body" > "$dest_path" 2>/dev/null || {
     echo "Error: Could not write to: $dest_path" >&2
     return 1
   }
 
   # Open in Obsidian if requested
   if [[ "$open_after" == "true" ]]; then
-    local vault_name=$(basename "$vault_path")
-    local encoded_file=$(printf '%s' "$plans_folder/$filename" | sed 's/ /%20/g')
-    open "obsidian://open?vault=$vault_name&file=$encoded_file" 2>/dev/null || true
+    local uri
+    uri=$(build_obsidian_uri "$vault_path" "$plans_folder/$filename")
+    open_uri "$uri"
   fi
 
   echo "$dest_path"
