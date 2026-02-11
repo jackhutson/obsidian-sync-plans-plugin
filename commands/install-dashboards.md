@@ -1,5 +1,5 @@
 ---
-description: Install Dataview dashboard templates to your Obsidian vault
+description: Install a Dataview MOC (Map of Content) to your Obsidian vault plans folder
 allowed-tools: ["Bash"]
 ---
 

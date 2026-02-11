@@ -8,6 +8,11 @@ This is a plugin for [Claude Code](https://github.com/anthropics/claude-code) (A
 
 Claude Code stores plan files in `~/.claude/plans/` — useful but invisible to everything else on your machine. This plugin syncs those plans into your Obsidian vault with YAML frontmatter (timestamps, project, branch, tags), so Dataview can query, filter, and surface them alongside your other notes.
 
+## Prerequisites
+
+- [Obsidian](https://obsidian.md/) with a local vault
+- [Dataview](https://github.com/blacksmithgu/obsidian-dataview) community plugin (required for dashboard/MOC queries)
+
 ## Installation
 
 ### Quick Install (Claude Code)
@@ -63,7 +68,7 @@ Plans land in a `Claude Plans` subfolder (configurable) with frontmatter attache
 | `/obsidian-sync:sync --all` | Sync all plans from configured paths |
 | `/obsidian-sync:sync --dry-run` | Show what would sync without writing anything |
 | `/obsidian-sync:sync --no-open` | Sync without opening Obsidian |
-| `/obsidian-sync:install-dashboards` | Install a Dataview dashboard template |
+| `/obsidian-sync:install-dashboards` | Install a Dataview MOC (Map of Content) to your plans folder |
 
 ## Configuration
 
@@ -138,7 +143,7 @@ SORT created DESC
 LIMIT 10
 ```
 
-For more queries (by project, today's plans, weekly summaries), run `/obsidian-sync:install-dashboards` to drop a ready-made dashboard into your plans folder.
+For more queries (by project, today's plans, weekly summaries), run `/obsidian-sync:install-dashboards` to drop a ready-made MOC into your plans folder.
 
 ## Troubleshooting
 

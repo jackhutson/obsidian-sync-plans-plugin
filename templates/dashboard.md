@@ -1,9 +1,11 @@
-# Claude Plans Dashboard
+# Plans MOC
+
+> [!info] Requires the [Dataview](https://github.com/blacksmithgu/obsidian-dataview) community plugin.
 
 ## Recent Plans
 ```dataview
 TABLE
-  created as "Created",
+  dateformat(created, "yyyy-MM-dd HH:mm") as "Created",
   project as "Project",
   branch as "Branch",
   synced as "Synced"
@@ -24,14 +26,14 @@ SORT length(rows) DESC
 ```dataview
 LIST
 FROM #claude-code
-WHERE date(created) = date(today)
+WHERE created >= date(today) AND created < date(today) + dur(1 day)
 SORT created DESC
 ```
 
 ## This Week
 ```dataview
-TABLE created, project
+TABLE dateformat(created, "yyyy-MM-dd HH:mm") as "Created", project as "Project"
 FROM #claude-code
-WHERE created >= date(today) - dur(7 days)
+WHERE date(created) >= date(today) - dur(7 days)
 SORT created DESC
 ```
