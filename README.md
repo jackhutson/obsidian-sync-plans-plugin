@@ -1,8 +1,8 @@
-# obsidian-sync
+# Obsidian Sync Plans Plugin 
 
 A Claude Code plugin that copies plan files into your Obsidian vault with YAML frontmatter, so you can query them with Dataview.
 
-This is a plugin for [Claude Code](https://github.com/anthropics/claude-code) (Anthropic's CLI). It's not an Obsidian community plugin.
+This is a plugin for [Claude Code](https://github.com/anthropics/claude-code) (Anthropic's Claude CLI). It's not an Obsidian community plugin.
 
 ## Why
 
